@@ -107,6 +107,14 @@ jobs:
             go build -ldflags "${LDFLAGS}" -o ${{ env.BINARY_NAME }} ./cmd/sinesync
           fi
 
+      # Linking is not evidence that the static OpenSSL works, so run it: create
+      # an encrypted database, close it, reopen it and read it back.
+      - name: Smoke test SQLCipher
+        if: matrix.os == 'windows'
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/smoke-windows-sqlcipher.sh ./${{ env.BINARY_NAME }}.exe
+
       # macOS code signing
       - name: Import macOS signing certificate
         if: matrix.os == 'darwin'
