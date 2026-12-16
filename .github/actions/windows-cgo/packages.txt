@@ -1,0 +1,54 @@
+# The MINGW64 packages the Windows build uses, exactly as installed. Read by
+# install-packages.sh, which checks every checksum before installing and then
+# fails unless the installed mingw packages equal this list.
+#
+# gcc and openssl are what the build asks for; the rest is their dependency
+# closure. pacman takes an unlisted dependency from the live repository at
+# whatever version it has that day, and crt is linked into the shipped binary.
+#
+# THESE PINS GO STALE SILENTLY. The OpenSSL here is linked statically into the
+# released sinesync.exe, so an old pin is a security problem, and Dependabot
+# does not see this directory. .github/workflows/windows-cgo-drift.yml compares
+# the list with MSYS2 weekly and goes red when it differs. That is a warning:
+# nothing blocks a release built from stale pins.
+#
+# To upgrade, replace every line below, never just one. In an MSYS2 shell:
+#
+#   db="$(mktemp -d)"
+#   pkgs="mingw-w64-x86_64-gcc mingw-w64-x86_64-openssl"
+#   pacman -Sy --dbpath "$db"
+#   pacman -Sw --dbpath "$db" --cachedir "$(mktemp -d)" $pkgs
+#   pacman -Sp --dbpath "$db" --print-format '%n %v %h %l' $pkgs |
+#     sed 's|https://[^ ]*/|https://repo.msys2.org/mingw/mingw64/|' | LC_ALL=C sort
+#
+# -Sw verifies the packages' signatures; stop if it fails. -Sp prints the lines
+# for this file. Then dispatch Build Binaries on the branch before merging.
+#
+# What is NOT pinned:
+#   - MSYS2's base packages (pacman, bash, the msys runtime). setup-msys2 has no
+#     input for that. They run the install but are not linked into the binary.
+#   - The test-windows job in ci.yml. It installs its own unpinned toolchain and
+#     links dynamically; it tests Go code and ships nothing. Left alone on
+#     purpose.
+#
+# name version sha256 url
+mingw-w64-x86_64-binutils 2.47-5 a5e6de675bcd9d47bdb94f555ab6af9589a4c7dc813ab053c1c9c71f4aa03406 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-binutils-2.47-5-any.pkg.tar.zst
+mingw-w64-x86_64-cc-libs 16.2.0-7 3d9d4492e35157087ab0db79b2aa0610909d5f6e18bfdc1035dd4a24544cc577 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-cc-libs-16.2.0-7-any.pkg.tar.zst
+mingw-w64-x86_64-crt 14.0.0.r777.g38da246f8-2 575c06a98a421cc97445e543ccc942fcd5f828fae18f56c5a5d4e9c3bc9a6a7f https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-crt-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst
+mingw-w64-x86_64-gcc 16.2.0-7 a804b652af7176620c99906e9e58d90f8447838a4489b6cedc451ad8492de201 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-gcc-16.2.0-7-any.pkg.tar.zst
+mingw-w64-x86_64-gettext-runtime 1.0-1 be68d7f260633284b910c588c6d82ee304a81c8817a686d2cd9df83f872c27af https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-gettext-runtime-1.0-1-any.pkg.tar.zst
+mingw-w64-x86_64-gmp 6.3.0-3 5a179a5338dedb2cf75bb231fdafea22b3305699cfa041baccb75a7247370665 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-gmp-6.3.0-3-any.pkg.tar.zst
+mingw-w64-x86_64-headers 14.0.0.r777.g38da246f8-2 16a50c456cd3e05db746e32c2c26cd417292a69e469087de30aa52b4143873f8 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-headers-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst
+mingw-w64-x86_64-isl 0.28-1 03ed191718a89edc46e783deed46b8fd20ec47a09fcdefb37c6c4169b6188b08 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-isl-0.28-1-any.pkg.tar.zst
+mingw-w64-x86_64-libgcc 16.2.0-7 6d1311b397ba33be542fd46bae3de60338bfd967e95e221847f01269e98983b8 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-libgcc-16.2.0-7-any.pkg.tar.zst
+mingw-w64-x86_64-libiconv 1.19.1-1 50e915aa36fdbe6c84acc8954e939275609ba051cdb4eeeff3884453c28efde0 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-libiconv-1.19.1-1-any.pkg.tar.zst
+mingw-w64-x86_64-libstdc++ 16.2.0-7 578db695632bdb5bafd716958c4caa62560f3de2633680b258ae6f684201276d https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-libstdc++-16.2.0-7-any.pkg.tar.zst
+mingw-w64-x86_64-libwinpthread 14.0.0.r777.g38da246f8-2 d91352e827624a80a91a11bc164453156ff51ef5628098c33ddb4d5316134d07 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-libwinpthread-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst
+mingw-w64-x86_64-mpc 1.4.1-1 ce024a90d59c8a591d2c88ef94a386c6367750bf9edc6a944e80815ec5d93344 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-mpc-1.4.1-1-any.pkg.tar.zst
+mingw-w64-x86_64-mpfr 4.2.2-4 53a417dde8892ab5df955a924d3e90ed8945b0103bd7ca672b0bef6b900ce78c https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-mpfr-4.2.2-4-any.pkg.tar.zst
+mingw-w64-x86_64-openssl 4.1.1-2 6171594ac10c715c91b3681e20344c838235bdfc043cbade3968349d1179bfb4 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-openssl-4.1.1-2-any.pkg.tar.zst
+mingw-w64-x86_64-tzdata 2026f-1 ee33831fd41045555220d250a816a2a3a57116f8b1fb7f574bf3db7079299da2 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-tzdata-2026f-1-any.pkg.tar.zst
+mingw-w64-x86_64-windows-default-manifest 20260815-1 d2dd9a4f3a3362bc85ca273dff2b0f9868cfba7ba60151499b5935a049f00d74 https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-windows-default-manifest-20260815-1-any.pkg.tar.zst
+mingw-w64-x86_64-winpthreads 14.0.0.r777.g38da246f8-2 59bbbc9e0bdf317a24471f635ca101beacacf906716bacc1743f3630d33c5c3b https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-winpthreads-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst
+mingw-w64-x86_64-zlib 1.4-3 5b9d8501886814d21a621635c28855737218c21dac97701a71b66e4ae8cd5e7e https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-zlib-1.4-3-any.pkg.tar.zst
+mingw-w64-x86_64-zstd 1.6.0-1 a923bc374cafd840cc05d7a35cafe84b3a8623469afe47c847ebc77509f82d7d https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-zstd-1.6.0-1-any.pkg.tar.zst

@@ -1,0 +1,36 @@
+name: Windows pin drift
+
+# The Windows release links a pinned OpenSSL statically, and Dependabot does not
+# see .github/actions/windows-cgo, so nothing else notices when a pin goes
+# stale. This goes red until the pins match what MSYS2 ships. It is separate
+# from ci.yml because upstream moving is not a fault in anybody's pull request.
+#
+# It only warns: no release is blocked by it. GitHub also disables schedules in
+# a public repository after 60 days without activity, so after a quiet spell
+# check that it is still enabled.
+on:
+  schedule:
+    - cron: '17 7 * * 1'
+  workflow_dispatch:
+  # Only when the check itself changes; a schedule cannot run before merge.
+  pull_request:
+    paths:
+      - .github/workflows/windows-cgo-drift.yml
+      - scripts/check-windows-cgo-drift.sh
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: Compare pins with MSYS2
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare pins with the live repository
+        run: scripts/check-windows-cgo-drift.sh
