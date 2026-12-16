@@ -12,9 +12,12 @@ on:
   schedule:
     - cron: '17 7 * * 1'
   workflow_dispatch:
-  # Only when the check itself changes; a schedule cannot run before merge.
+  # Only when the pins or the check itself change: a bump should land on what
+  # MSYS2 ships now, and a schedule cannot run before merge. Other pull requests
+  # do not run it.
   pull_request:
     paths:
+      - .github/actions/windows-cgo/packages.txt
       - .github/workflows/windows-cgo-drift.yml
       - scripts/check-windows-cgo-drift.sh
 
