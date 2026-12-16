@@ -1,3 +1,5 @@
 # Windows runners check out with core.autocrlf on, and bash cannot run a script
 # with CRLF line endings.
 *.sh text eol=lf
+# Read by one of those scripts, which would take the CR as part of the URL.
+.github/actions/windows-cgo/packages.txt text eol=lf

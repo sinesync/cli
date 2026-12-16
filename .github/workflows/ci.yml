@@ -169,3 +169,47 @@ jobs:
 
       - name: Check every action has one pin
         run: scripts/check-action-pins.sh
+
+  windows-cgo-packages:
+    name: Windows package pins (unit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the pinned package installer
+        run: scripts/test-windows-cgo-packages.sh
+
+  # build.yml is dispatch only and release.yml runs on tags, so without this the
+  # shared action first runs for real during a release. Same action, link flags
+  # and smoke test as theirs.
+  windows-cgo:
+    name: Windows cgo action
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Install Windows toolchain
+        uses: ./.github/actions/windows-cgo
+
+      - name: Build
+        shell: bash
+        env:
+          CGO_ENABLED: 1
+        run: go build -ldflags "-s -w ${WINDOWS_LDFLAGS}" -o sinesync.exe ./cmd/sinesync
+
+      - name: Smoke test SQLCipher
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/smoke-windows-sqlcipher.sh ./sinesync.exe

@@ -11,12 +11,29 @@ runs:
       with:
         msystem: MINGW64
         update: true
-        # No mingw-w64-x86_64-sqlite3 on purpose: the Windows build compiles the
-        # sqlite that go-sqlcipher vendors, via CGO_CFLAGS below, and links it
-        # statically. Installing MSYS2's as well is what gave build.yml a
-        # dynamically linked binary against a different sqlite from the one that
-        # ships.
-        install: mingw-w64-x86_64-gcc mingw-w64-x86_64-openssl
+        # No `install:` here. It takes whatever version the repository has that
+        # day; the next step installs the pinned ones instead.
+        #
+        # `update` runs pacman -Syuu, which would undo a pin, but it finishes
+        # before any mingw package exists, so it upgrades only MSYS2's base
+        # packages. Those still float. Do not run it after the next step.
+        #
+        # The action's cache holds only pacman's download directory, and its key
+        # does not cover packages.txt. It cannot supply a pinned package: the
+        # next step downloads each exact URL to a directory of its own and
+        # checks it. Anything else that got installed fails the comparison.
+
+    # No mingw-w64-x86_64-sqlite3 in packages.txt on purpose: the Windows build
+    # compiles the sqlite that go-sqlcipher vendors, via CGO_CFLAGS below, and
+    # links it statically. Installing MSYS2's as well is what gave build.yml a
+    # dynamically linked binary against a different sqlite from the one that
+    # ships.
+    - name: Install pinned packages
+      shell: msys2 {0}
+      run: |
+        set -euo pipefail
+        dir="$(cygpath -u "${GITHUB_ACTION_PATH}")"
+        bash "${dir}/install-packages.sh" "${dir}/packages.txt"
 
     - name: Export cgo environment
       shell: bash
