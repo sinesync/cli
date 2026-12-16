@@ -47,10 +47,35 @@ runs:
         MINGW_WIN="$(cygpath -w "${MINGW_MSYS}")"
 
         echo "${MINGW_WIN}\\bin" >> "$GITHUB_PATH"
+
+        # $GITHUB_PATH is not enough for bash steps: Git Bash prepends its own
+        # directories at startup, ahead of it. gcc still resolves, but the
+        # ld.exe it runs has no DLLs beside it and loads libintl, zlib and zstd
+        # from PATH, so it picks up Git's builds and crashes (0xC0000005) as
+        # soon as it prints anything. collect2 reports that as "ld returned 5"
+        # with no message. BASH_ENV is sourced after that startup, so prepending
+        # there wins in every later bash step. An existing hook still runs.
+        HOOK="$(cygpath -m "${RUNNER_TEMP}")/windows-cgo-path.sh"
+        if [ "${BASH_ENV:-}" != "${HOOK}" ]; then
+          {
+            if [ -n "${BASH_ENV:-}" ]; then
+              printf 'if [ -r "%s" ]; then . "%s"; fi\n' "${BASH_ENV}" "${BASH_ENV}"
+            fi
+            printf 'case "${PATH}" in\n'
+            printf '  "%s/bin:"*) ;;\n' "${MINGW_MSYS}"
+            printf '  *) export PATH="%s/bin:${PATH}" ;;\n' "${MINGW_MSYS}"
+            printf 'esac\n'
+          } > "${HOOK}"
+          echo "BASH_ENV=${HOOK}" >> "$GITHUB_ENV"
+        fi
+
         {
           echo "CC=gcc"
           echo "CGO_CFLAGS=-I${SQLCIPHER_DIR}"
-          echo "CGO_LDFLAGS=-static -L${MINGW_MSYS}/lib -lws2_32 -lgdi32 -lcrypt32"
+          # System libraries the static libcrypto.a needs; bcrypt supplies
+          # BCryptGenRandom. go-sqlcipher adds -lcrypto itself, and Go repeats
+          # these flags after it, which is the order a static link requires.
+          echo "CGO_LDFLAGS=-static -L${MINGW_MSYS}/lib -lws2_32 -lgdi32 -lcrypt32 -lbcrypt"
           # Consumed by both workflows, so the link mode is decided once.
           echo "WINDOWS_LDFLAGS=-extldflags '-static -Wl,--allow-multiple-definition'"
         } >> "$GITHUB_ENV"
@@ -65,8 +90,36 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        echo "gcc on PATH: $(command -v gcc)"
-        gcc -print-search-dirs | head -1
+        MINGW_MSYS="${MSYS2_ROOT:-/d/a/_temp/msys64}/mingw64"
+        MINGW_WIN="$(cygpath -w "${MINGW_MSYS}")"
+
+        GCC="$(command -v gcc || true)"
+        echo "gcc on PATH: ${GCC}"
+        if [ "${GCC}" != "${MINGW_MSYS}/bin/gcc" ]; then
+          echo "::error::gcc resolves to '${GCC}', not MSYS2's"
+          exit 1
+        fi
+        for dll in libintl-8.dll zlib1.dll libzstd.dll; do
+          found="$(where "${dll}" | tr -d '\r' | sed -n 1p || true)"
+          echo "${dll}: ${found}"
+          if [ "${found}" != "${MINGW_WIN}\\bin\\${dll}" ]; then
+            echo "::error::${dll} resolves to '${found}', not MSYS2's; ld would crash instead of reporting errors"
+            exit 1
+          fi
+        done
+
+        # A link that must fail, to prove ld can say why.
+        printf 'int missing(void);\nint main(void){return missing();}\n' > /tmp/ldprobe.c
+        if out="$(gcc /tmp/ldprobe.c -o /tmp/ldprobe.exe 2>&1)"; then
+          echo "::error::link probe with an undefined symbol unexpectedly succeeded"
+          exit 1
+        fi
+        if [[ "${out}" != *"undefined reference"* ]]; then
+          echo "::error::ld failed without a diagnostic: ${out}"
+          exit 1
+        fi
+        echo "ld reports its errors"
+
         printf '#include <openssl/crypto.h>\nint main(void){return 0;}\n' > /tmp/probe.c
         gcc ${CGO_CFLAGS} -c /tmp/probe.c -o /tmp/probe.o
         echo "openssl headers resolve"

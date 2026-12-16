@@ -70,20 +70,7 @@ jobs:
 
           if [ "${{ matrix.os }}" = "windows" ]; then
             # Same toolchain and link mode as release.yml, via the shared action.
-            # DIAGNOSTIC: make ld's own output visible. ld.exe resolves its DLLs
-            # from PATH, so put MSYS2's first and record what was resolved.
-            echo "PATH before: ${PATH}"
-            for d in libintl-8.dll zlib1.dll libzstd.dll; do
-              echo "before: ${d}:"; where "${d}" || true
-            done
-            export PATH="${MSYS2_ROOT:-/d/a/_temp/msys64}/mingw64/bin:${PATH}"
-            echo "PATH after: ${PATH}"
-            for d in libintl-8.dll zlib1.dll libzstd.dll; do
-              echo "after: ${d}:"; where "${d}" || true
-            done
-            echo "gcc: $(command -v gcc)"
-            echo "ld:  $(gcc -print-prog-name=ld)"
-            go build -x -ldflags "${LDFLAGS} ${WINDOWS_LDFLAGS}" -o ${{ env.BINARY_NAME }}.exe ./cmd/sinesync
+            go build -ldflags "${LDFLAGS} ${WINDOWS_LDFLAGS}" -o ${{ env.BINARY_NAME }}.exe ./cmd/sinesync
           else
             go build -ldflags "${LDFLAGS}" -o ${{ env.BINARY_NAME }} ./cmd/sinesync
           fi
