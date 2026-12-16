@@ -75,6 +75,14 @@ jobs:
             go build -ldflags "${LDFLAGS}" -o ${{ env.BINARY_NAME }} ./cmd/sinesync
           fi
 
+      # Linking is not evidence that the static OpenSSL works, so run it: create
+      # an encrypted database, close it, reopen it and read it back.
+      - name: Smoke test SQLCipher
+        if: matrix.os == 'windows'
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/smoke-windows-sqlcipher.sh ./${{ env.BINARY_NAME }}.exe
+
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

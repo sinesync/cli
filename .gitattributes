@@ -1,0 +1,3 @@
+# Windows runners check out with core.autocrlf on, and bash cannot run a script
+# with CRLF line endings.
+*.sh text eol=lf
