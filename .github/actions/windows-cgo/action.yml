@@ -40,20 +40,9 @@ runs:
       run: |
         set -euo pipefail
 
-        # Resolved from the module graph, never written out. A hardcoded copy of
-        # this path carrying the pinned pseudo-version is what broke v0.3.9:
-        # go.mod's replace directive moved and the copy did not.
-        #
-        # .Dir returns a NATIVE path on Windows -- C:\Users\...\go\pkg\mod\... --
-        # and backslashes reaching gcc through bash are escape sequences, not
-        # separators. The first attempt at this action passed that straight into
-        # -I and the include silently resolved to nothing. Converted here.
-        SQLCIPHER_DIR="$(go list -m -f '{{.Dir}}' github.com/mutecomm/go-sqlcipher/v4)"
-        SQLCIPHER_DIR="${SQLCIPHER_DIR//\\//}"
-        if [ ! -f "${SQLCIPHER_DIR}/sqlite3.h" ]; then
-          echo "::error::sqlite3.h not found under ${SQLCIPHER_DIR}"
-          exit 1
-        fi
+        # Downloads the module, then resolves it through go.mod's replace
+        # directive. Fails if sqlite3.h is not there.
+        SQLCIPHER_DIR="$(bash "$(cygpath -u "${GITHUB_ACTION_PATH}")/resolve-sqlcipher.sh")"
 
         # $GITHUB_PATH is consumed by the runner, which resolves NATIVE Windows
         # paths. The first attempt wrote the MSYS form (/d/a/_temp/...), which is
