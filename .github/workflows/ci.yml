@@ -200,6 +200,24 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
+      - name: Test resolving SQLCipher
+        shell: bash
+        run: scripts/test-windows-cgo-sqlcipher.sh
+
+      # The action must work with nothing in the module cache, which is what a
+      # changed go.sum gives it. setup-go restores modules to the default
+      # location, which hides a missing download, so the action and build use a
+      # directory created here instead. The restored build cache is still used.
+      # Keep this step directly before the action.
+      - name: Start from an empty module cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$(cygpath -u "${RUNNER_TEMP}")/empty-gomodcache"
+          mkdir "${dir}" # fails if it exists
+          echo "GOMODCACHE=$(cygpath -w "${dir}")" >> "$GITHUB_ENV"
+          echo "files in $(cygpath -w "${dir}"): $(find "${dir}" -mindepth 1 | wc -l)"
+
       - name: Install Windows toolchain
         uses: ./.github/actions/windows-cgo
 
